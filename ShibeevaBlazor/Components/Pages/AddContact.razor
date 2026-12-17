@@ -1,0 +1,49 @@
+﻿@page "/contacts/add"
+@rendermode InteractiveServer
+@inject IContactService ContactService
+@inject NavigationManager Navigation
+
+<PageTitle>Добавление контакта</PageTitle>
+
+<h3>Добавление нового контакта</h3>
+
+<EditForm Model="newContact" OnValidSubmit="HandleValidSubmit" class="mt-3" style="max-width: 500px;">
+    <DataAnnotationsValidator />
+    <ValidationSummary class="text-danger" />
+
+    <div class="mb-3">
+        <label class="form-label">ФИО</label>
+        <InputText @bind-Value="newContact.FullName" class="form-control" />
+        <ValidationMessage For="@(() => newContact.FullName)" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Номер телефона</label>
+        <InputText @bind-Value="newContact.PhoneNumber" class="form-control" />
+        <ValidationMessage For="@(() => newContact.PhoneNumber)" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Email</label>
+        <InputText @bind-Value="newContact.Email" class="form-control" />
+        <ValidationMessage For="@(() => newContact.Email)" class="text-danger" />
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Организация</label>
+        <InputText @bind-Value="newContact.Organization" class="form-control" />
+    </div>
+
+    <button type="submit" class="btn btn-success">Сохранить</button>
+    <a href="/contacts" class="btn btn-secondary">Отмена</a>
+</EditForm>
+
+@code {
+    private Contact newContact = new();
+
+    private void HandleValidSubmit()
+    {
+        ContactService.Add(newContact);
+        Navigation.NavigateTo("/contacts");
+    }
+}

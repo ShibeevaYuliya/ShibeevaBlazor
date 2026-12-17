@@ -1,0 +1,74 @@
+﻿@page "/contacts/edit/{Id:int}"
+@rendermode InteractiveServer
+@inject IContactService ContactService
+@inject NavigationManager Navigation
+
+<PageTitle>Редактирование контакта</PageTitle>
+
+<h3>Редактирование контакта</h3>
+
+@if (contact is null)
+{
+    <div class="alert alert-warning">Контакт с указанным ID не найден.</div>
+    <a href="/contacts" class="btn btn-secondary">Назад к списку</a>
+}
+else
+{
+    <EditForm Model="contact" OnValidSubmit="HandleValidSubmit" class="mt-3" style="max-width: 500px;">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">ФИО</label>
+            <InputText @bind-Value="contact.FullName" class="form-control" />
+            <ValidationMessage For="@(() => contact.FullName)" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Номер телефона</label>
+            <InputText @bind-Value="contact.PhoneNumber" class="form-control" />
+            <ValidationMessage For="@(() => contact.PhoneNumber)" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Email</label>
+            <InputText @bind-Value="contact.Email" class="form-control" />
+            <ValidationMessage For="@(() => contact.Email)" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Организация</label>
+            <InputText @bind-Value="contact.Organization" class="form-control" />
+        </div>
+
+        <button type="submit" class="btn btn-success">Сохранить</button>
+        <a href="/contacts" class="btn btn-secondary">Отмена</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Contact? contact;
+
+    protected override void OnParametersSet()
+    {
+        var existing = ContactService.GetById(Id);
+        contact = existing is null ? null : new Contact
+        {
+            Id = existing.Id,
+            FullName = existing.FullName,
+            PhoneNumber = existing.PhoneNumber,
+            Email = existing.Email,
+            Organization = existing.Organization
+        };
+    }
+
+    private void HandleValidSubmit()
+    {
+        if (contact is null) return;
+        ContactService.Update(contact);
+        Navigation.NavigateTo("/contacts");
+    }
+}

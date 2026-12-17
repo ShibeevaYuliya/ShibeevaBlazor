@@ -1,0 +1,149 @@
+﻿@page "/"
+@page "/contacts" 
+@rendermode InteractiveServer
+@using System.Collections.Specialized
+@using ShibeevaBlazor.Components.Shared
+@inject IContactService ContactService
+@implements IDisposable
+
+<PageTitle>Телефонный справочник</PageTitle>
+
+<h3>Телефонный справочник (Blazor)</h3>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <input class="form-control"
+               placeholder="Поиск по ФИО или организации..."
+               @bind="searchQuery"
+               @bind:event="oninput" />
+    </div>
+    <div class="col-md-6 text-end">
+        <a href="/contacts/add" class="btn btn-primary">+ Добавить контакт</a>
+    </div>
+</div>
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th role="button" @onclick="() => SortBy(ContactSortField.FullName)">
+                ФИО @SortMark(ContactSortField.FullName)
+            </th>
+            <th role="button" @onclick="() => SortBy(ContactSortField.PhoneNumber)">
+                Телефон @SortMark(ContactSortField.PhoneNumber)
+            </th>
+            <th role="button" @onclick="() => SortBy(ContactSortField.Email)">
+                Email @SortMark(ContactSortField.Email)
+            </th>
+            <th role="button" @onclick="() => SortBy(ContactSortField.Organization)">
+                Организация @SortMark(ContactSortField.Organization)
+            </th>
+            <th>Действия</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var contact in FilteredContacts)
+        {
+            <ContactCard Contact="contact" OnDelete="DeleteContact" />
+        }
+    </tbody>
+</table>
+
+@code {
+    private enum ContactSortField { FullName, PhoneNumber, Email, Organization }
+
+    private string searchQuery = string.Empty;
+    private ContactSortField sortField = ContactSortField.FullName;
+    private bool sortAscending = true;
+
+    private IEnumerable<Contact> FilteredContacts
+    {
+        get
+        {
+            var query = string.IsNullOrWhiteSpace(searchQuery)
+                ? ContactService.Contacts.AsEnumerable()
+                : ContactService.Contacts.Where(c =>
+                    c.FullName.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                    c.Organization.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+
+            return QuickSort(query.ToList(), sortField, sortAscending);
+        }
+    }
+
+    private static IEnumerable<Contact> QuickSort(List<Contact> items, ContactSortField field, bool ascending)
+    {
+        if (items.Count < 2) return items;
+        QuickSortRecursive(items, 0, items.Count - 1, field, ascending);
+        return items;
+    }
+
+    private static void QuickSortRecursive(List<Contact> items, int left, int right, ContactSortField field, bool ascending)
+    {
+        if (left >= right) return;
+
+        int i = left, j = right;
+        var pivot = items[(left + right) / 2];
+
+        while (i <= j)
+        {
+            while (Compare(items[i], pivot, field, ascending) < 0) i++;
+            while (Compare(items[j], pivot, field, ascending) > 0) j--;
+
+            if (i <= j)
+            {
+                (items[i], items[j]) = (items[j], items[i]);
+                i++;
+                j--;
+            }
+        }
+
+        if (left < j) QuickSortRecursive(items, left, j, field, ascending);
+        if (i < right) QuickSortRecursive(items, i, right, field, ascending);
+    }
+
+    private static int Compare(Contact a, Contact b, ContactSortField field, bool ascending)
+    {
+        int result = field switch
+        {
+            ContactSortField.FullName => string.Compare(a.FullName, b.FullName, StringComparison.OrdinalIgnoreCase),
+            ContactSortField.PhoneNumber => string.Compare(a.PhoneNumber, b.PhoneNumber, StringComparison.OrdinalIgnoreCase),
+            ContactSortField.Email => string.Compare(a.Email, b.Email, StringComparison.OrdinalIgnoreCase),
+            ContactSortField.Organization => string.Compare(a.Organization, b.Organization, StringComparison.OrdinalIgnoreCase),
+            _ => 0
+        };
+        return ascending ? result : -result;
+    }
+
+    private void SortBy(ContactSortField field)
+    {
+        if (sortField == field)
+            sortAscending = !sortAscending;
+        else
+        {
+            sortField = field;
+            sortAscending = true;
+        }
+    }
+
+    private string SortMark(ContactSortField field)
+        => sortField == field ? (sortAscending ? "▲" : "▼") : "";
+
+    protected override void OnInitialized()
+    {
+        ContactService.Contacts.CollectionChanged += OnContactsChanged;
+    }
+
+    private void OnContactsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void DeleteContact(int id)
+    {
+        ContactService.Delete(id);
+    }
+
+    public void Dispose()
+    {
+        ContactService.Contacts.CollectionChanged -= OnContactsChanged;
+    }
+}
